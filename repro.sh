@@ -42,7 +42,6 @@ expect() {
 
 exited_with() { [ "$code" -eq "$1" ]; }
 printed() { grep -aqF -- "$1" "$log"; }
-did_not_print() { ! printed "$1"; }
 all_tests_passed() { grep -aqE 'Results: passed=[0-9]+, failed=0,' "$log"; }
 some_test_failed_or_app_ended_early() { ! all_tests_passed; }
 
