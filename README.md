@@ -37,10 +37,10 @@ dotnet test --device <simulator id> -p:Scenario=Crash
 - `app-exit-status.py`: starts the installed app and prints how it ended. It shows that the Mac can read this, although `simctl` doesn't report it.
 - `repro.sh`: the three jobs of [the workflow](.github/workflows/repro.yml).
   - `bug` passes while the bug is there.
-  - `control` shows that healthy runs are reported correctly, and that `dotnet test` does report a failed test when the app lives to the end.
+  - `control` shows that a healthy app ends with exit code 0 and both commands return 0, and that `dotnet test` does report a failed test when the app lives to the end.
   - `workaround` shows what a script can do today.
 
 ## Workaround
 
-- `dotnet run`: ignore the exit code and require the app's last line, `Results: passed=<n>, failed=0, ...`.
 - `dotnet test`: `--minimum-expected-tests <number of tests>` returns 9 when fewer ran. It needs the exact number, and skipped tests count.
+- `dotnet run`: we found none that is reliable. The exit code is always 0. The app's last line, `Results: passed=<n>, failed=0, ...`, is missing after a crash, but on a GitHub runner it was also missing after two healthy runs.

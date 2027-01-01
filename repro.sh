@@ -22,6 +22,8 @@ run() {
 	# shellcheck disable=SC2086
 	dotnet "$verb" --device "$udid" ${property[@]+"${property[@]}"} "$@" ${MSBUILD_ARGUMENTS} > "$log" 2>&1
 	code=$?
+	# A CI runner makes `dotnet test` color its output, even into a file.
+	LC_ALL=C sed -i '' $'s/\x1b\\[[0-9;?]*[A-Za-z]//g' "$log"
 	echo
 	echo "dotnet $verb, $scenario scenario $* => exit code $code"
 	grep -aE '(\[PASSED\]|\[FAILED\]|Results:|Test run summary|^  (total|failed|succeeded):)' "$log" | sed -E 's/^.*(\[PASSED\]|\[FAILED\]|Results:)/\1/; s/( Test run summary: [A-Za-z ]+!).*/\1/'
@@ -42,8 +44,18 @@ expect() {
 
 exited_with() { [ "$code" -eq "$1" ]; }
 printed() { grep -aqF -- "$1" "$log"; }
-all_tests_passed() { grep -aqE 'Results: passed=[0-9]+, failed=0,' "$log"; }
-some_test_failed_or_app_ended_early() { ! all_tests_passed; }
+
+# Not a check. After a healthy `dotnet run`, the app's last line can be missing: this shows what the simulator saw.
+report_a_missing_last_line() {
+	if printed "Results: "; then
+		echo "  note: the app's last line arrived"
+	else
+		echo "  note: the app's last line did not arrive. The simulator's log on how the app ended:"
+		xcrun simctl spawn "$udid" log show --last 5m --style compact \
+			--predicate 'eventMessage CONTAINS "com.companyname.Repro" AND eventMessage CONTAINS "Process exited"' |
+			grep -F 'app<com.companyname.Repro>:' | tail -n 3
+	fi
+}
 
 # app_status <expected line>: the app is still installed from the run above
 app_status() {
@@ -83,20 +95,13 @@ case $job in
 
 		run run pass
 		expect "dotnet run returns 0" exited_with 0
-		expect "the test passed" all_tests_passed
+		report_a_missing_last_line
+		app_status "the app ended with exit code 0"
 
 		run test fail
 		expect "dotnet test returns 2 while the app lives to the end" exited_with 2
 		;;
 	workaround)
-		# For dotnet run: trust the line the app prints at the end, not the exit code.
-		run run pass
-		expect "accepted" all_tests_passed
-		for scenario in fail crash exit; do
-			run run "$scenario"
-			expect "rejected" some_test_failed_or_app_ended_early
-		done
-
 		# For dotnet test: only as good as the number of tests you know you have.
 		run test crash --minimum-expected-tests 2
 		expect "dotnet test returns 9" exited_with 9
