@@ -25,15 +25,21 @@ os.close(writer)
 output = b""
 match = None
 while match is None:
-    output += os.read(reader, 4096)
-    match = re.search(re.escape(bundle_id).encode() + rb": (\d+)", output)
+    received = os.read(reader, 4096)
+    if not received:
+        sys.exit("simctl didn't start the app: " + output.decode(errors="replace").strip())
+    output += received
+    match = re.search(re.escape(bundle_id).encode() + rb": (\d+)\s", output)
 
 queue = select.kqueue()
 watch_exit = select.kevent(int(match.group(1)), select.KQ_FILTER_PROC, select.KQ_EV_ADD,
                            select.KQ_NOTE_EXIT | NOTE_EXITSTATUS)
 queue.control([watch_exit], 0)
 os.kill(int(match.group(1)), signal.SIGCONT)
-event = queue.control(None, 1, 60)[0]
+events = queue.control(None, 1, 300)
+if not events:
+    sys.exit("the app was still running after 5 minutes")
+event = events[0]
 
 try:
     while os.read(reader, 4096):

@@ -44,11 +44,11 @@ dotnet test --device <simulator id> -p:Scenario=Crash
 ## Workaround
 
 - `dotnet test`: `--minimum-expected-tests <number of tests>` returns 9 when fewer ran. It needs the exact number, and skipped tests count.
-- Both: read how the app really ended after the command, as the jobs here do with `app-ended.py`, and fail on anything but exit code 0. It reads an undocumented log message, seen with iOS 27.2, so another iOS version can change it.
+- Both: read how the app really ended after the command, as the jobs here do with `app-ended.py`. The last line below fails on anything but exit code 0. It reads an undocumented log message, seen with iOS 27.2, so another iOS version can change it.
 
   ```bash
   start=$(python3 -c 'import time; print(time.time())')
   dotnet run --device <simulator id>
-  python3 app-ended.py <simulator id> com.companyname.Repro "$start"
+  python3 app-ended.py <simulator id> com.companyname.Repro "$start" | grep -x "the app ended with exit code 0"
   ```
 - The app's last line, `Results: passed=<n>, failed=0, ...`, is not enough for `dotnet run`: it is missing after a crash, but in two runs of a passing app on a GitHub runner it was missing too.

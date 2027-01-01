@@ -36,7 +36,7 @@ def find_ended_processes():
 
 
 # The record can show up a little after the command that ran the app has returned.
-deadline = time.monotonic() + 120
+deadline = time.monotonic() + 300
 ended, log = find_ended_processes()
 while not ended and time.monotonic() < deadline:
     time.sleep(2)
