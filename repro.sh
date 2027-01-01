@@ -7,6 +7,9 @@ udid=$2
 shift 2
 mkdir -p logs
 unexpected=0
+bundle_id=com.companyname.Repro
+
+now() { python3 -I -c 'import time; print(time.time())'; }
 
 # run <test|run> <pass|fail|crash|exit> [arguments]
 run() {
@@ -20,16 +23,12 @@ run() {
 	esac
 	log="logs/$job-$verb-$scenario.log"
 	status="logs/$job-$verb-$scenario.status"
-	: > "$status"
-	python3 -I watch-app.py "$udid" Repro >> "$status" 2>&1 &
-	local watcher=$! seconds=0
+	local start
+	start=$(now)
 	# shellcheck disable=SC2086
 	dotnet "$verb" --device "$udid" ${property[@]+"${property[@]}"} "$@" ${MSBUILD_ARGUMENTS} > "$log" 2>&1
 	code=$?
-	echo "dotnet $verb returned at $(date -u +%T) UTC" >> "$status"
-	while kill -0 "$watcher" 2>/dev/null && [ "$((seconds++))" -lt 60 ]; do sleep 1; done
-	kill "$watcher" 2>/dev/null && echo "no end of the app was seen" >> "$status"
-	wait "$watcher" 2>/dev/null
+	python3 -I app-ended.py "$udid" "$bundle_id" "$start" > "$status" 2>&1
 	# A CI runner makes `dotnet test` color its output, even into a file.
 	LC_ALL=C sed -i '' $'s/\x1b\\[[0-9;?]*[A-Za-z]//g' "$log"
 	echo
@@ -55,6 +54,7 @@ printed() { grep -aqF -- "$1" "$log"; }
 
 # this_app_ended <expected line>: how the app that this run started really ended.
 # Not read from the app's output: on a GitHub runner, its last lines were sometimes missing.
+# Not watched from outside either: the app can be gone before a busy runner looks for its process.
 this_app_ended() {
 	sed 's/^/  /' "$status"
 	expect "$1" grep -qxF -- "$1" "$status"
@@ -62,11 +62,16 @@ this_app_ended() {
 
 # started_again_it_ends <expected line>: starts the same app, still installed, with `simctl launch --console`
 started_again_it_ends() {
-	local output
-	output=$(python3 -I app-exit-status.py "$udid" com.companyname.Repro)
+	local start output recorded
+	start=$(now)
+	output=$(python3 -I app-exit-status.py "$udid" "$bundle_id")
 	echo "  started again with simctl:"
 	echo "$output" | sed 's/^/  /'
 	expect "$1" grep -qxF -- "$1" <<< "$output"
+	# Also waits for this app's record, so that the next command can't read it as its own.
+	recorded=$(python3 -I app-ended.py "$udid" "$bundle_id" "$start" 2>&1)
+	echo "$recorded" | sed 's/^/  /'
+	expect "the simulator recorded the same: $1" grep -qxF -- "$1" <<< "$recorded"
 }
 
 MSBUILD_ARGUMENTS="$*"

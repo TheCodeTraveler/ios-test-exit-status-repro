@@ -6,6 +6,7 @@ import os
 import pty
 import re
 import select
+import signal
 import subprocess
 import sys
 
@@ -13,10 +14,11 @@ NOTE_EXITSTATUS = 0x04000000  # from <sys/event.h>, not defined by the select mo
 
 udid, bundle_id = sys.argv[1], sys.argv[2]
 
-# simctl holds its output back when it writes to a pipe, and the app may be gone before its process id arrives.
+# The app starts suspended, so that it can't end before it is watched.
+# simctl holds its output back when it writes to a pipe, and the process id would never arrive.
 reader, writer = pty.openpty()
 simctl = subprocess.Popen(
-    ["xcrun", "simctl", "launch", "--console", "--terminate-running-process", udid, bundle_id],
+    ["xcrun", "simctl", "launch", "--console", "--wait-for-debugger", "--terminate-running-process", udid, bundle_id],
     stdout=writer, stderr=writer)
 os.close(writer)
 
@@ -29,9 +31,9 @@ while match is None:
 queue = select.kqueue()
 watch_exit = select.kevent(int(match.group(1)), select.KQ_FILTER_PROC, select.KQ_EV_ADD,
                            select.KQ_NOTE_EXIT | NOTE_EXITSTATUS)
-event = queue.control([watch_exit], 1, 60)[0]
-if event.flags & select.KQ_EV_ERROR:
-    sys.exit("could not watch the app: " + os.strerror(event.data))
+queue.control([watch_exit], 0)
+os.kill(int(match.group(1)), signal.SIGCONT)
+event = queue.control(None, 1, 60)[0]
 
 try:
     while os.read(reader, 4096):

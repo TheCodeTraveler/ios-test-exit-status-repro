@@ -35,7 +35,7 @@ dotnet test --device <simulator id> -p:Scenario=Crash
 - `Repro.csproj`, `Main.cs`, `Info.plist`: `dotnet new iostest`, unchanged but for one line in the project that picks the tests.
 - `Test1.cs`: one passing test, then a crash or an exit, then a failing test.
 - `app-exit-status.py`: starts the installed app and prints how it ended. It shows that the Mac can read this, although `simctl` doesn't report it.
-- `watch-app.py`: waits for the app that `dotnet test` or `dotnet run` starts, and prints how that process ended. The jobs compare this with the exit code of the command.
+- `app-ended.py`: prints how the app that `dotnet test` or `dotnet run` started ended, from the record that the simulator's `runningboardd` logs for every app (`termination reported by launchd`). The jobs read it after each command and compare it with the exit code.
 - `repro.sh`: the three jobs of [the workflow](.github/workflows/repro.yml).
   - `bug` passes while the bug is there.
   - `control` shows that both commands return 0 for an app that ended with exit code 0, and that `dotnet test` does report a failed test when the app lives to the end.
@@ -44,4 +44,11 @@ dotnet test --device <simulator id> -p:Scenario=Crash
 ## Workaround
 
 - `dotnet test`: `--minimum-expected-tests <number of tests>` returns 9 when fewer ran. It needs the exact number, and skipped tests count.
-- `dotnet run`: we found none that is reliable. The exit code is always 0. The app's last line, `Results: passed=<n>, failed=0, ...`, is missing after a crash, but in two runs of a passing app on a GitHub runner it was missing too.
+- Both: read how the app really ended after the command, as the jobs here do with `app-ended.py`, and fail on anything but exit code 0. It reads an undocumented log message, seen with iOS 27.2, so another iOS version can change it.
+
+  ```bash
+  start=$(python3 -c 'import time; print(time.time())')
+  dotnet run --device <simulator id>
+  python3 app-ended.py <simulator id> com.companyname.Repro "$start"
+  ```
+- The app's last line, `Results: passed=<n>, failed=0, ...`, is not enough for `dotnet run`: it is missing after a crash, but in two runs of a passing app on a GitHub runner it was missing too.
