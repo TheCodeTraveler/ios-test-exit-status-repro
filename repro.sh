@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # usage: ./repro.sh <bug|control|workaround> <simulator id> [MSBuild arguments]
 set -uo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit
 job=$1
 udid=$2
 shift 2
