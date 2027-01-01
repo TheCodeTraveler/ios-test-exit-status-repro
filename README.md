@@ -3,7 +3,7 @@
 On an iOS simulator, `dotnet test` says `Passed!` and returns 0 when the test app crashes or exits after at least one test passed, and `dotnet run` returns 0 even when tests fail.
 The launcher starts the app with `xcrun simctl launch --console`, which returns 0 however the app ends.
 
-Issue: (link follows)
+Issue: https://github.com/dotnet/macios/issues/28192
 
 ## Run it
 
