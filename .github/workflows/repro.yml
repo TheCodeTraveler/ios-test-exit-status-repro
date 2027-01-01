@@ -43,5 +43,5 @@ jobs:
           xcrun simctl bootstatus "$udid"
           echo "DEVICE=$udid" >> "$GITHUB_ENV"
       - name: Run
-        timeout-minutes: 30
+        timeout-minutes: 45
         run: ./repro.sh ${{ matrix.job }} "$DEVICE"

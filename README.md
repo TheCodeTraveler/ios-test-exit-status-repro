@@ -35,12 +35,13 @@ dotnet test --device <simulator id> -p:Scenario=Crash
 - `Repro.csproj`, `Main.cs`, `Info.plist`: `dotnet new iostest`, unchanged but for one line in the project that picks the tests.
 - `Test1.cs`: one passing test, then a crash or an exit, then a failing test.
 - `app-exit-status.py`: starts the installed app and prints how it ended. It shows that the Mac can read this, although `simctl` doesn't report it.
+- `watch-app.py`: waits for the app that `dotnet test` or `dotnet run` starts, and prints how that process ended. The jobs compare this with the exit code of the command.
 - `repro.sh`: the three jobs of [the workflow](.github/workflows/repro.yml).
   - `bug` passes while the bug is there.
-  - `control` shows that a healthy app ends with exit code 0 and both commands return 0, and that `dotnet test` does report a failed test when the app lives to the end.
+  - `control` shows that both commands return 0 for an app that ended with exit code 0, and that `dotnet test` does report a failed test when the app lives to the end.
   - `workaround` shows what a script can do today.
 
 ## Workaround
 
 - `dotnet test`: `--minimum-expected-tests <number of tests>` returns 9 when fewer ran. It needs the exact number, and skipped tests count.
-- `dotnet run`: we found none that is reliable. The exit code is always 0. The app's last line, `Results: passed=<n>, failed=0, ...`, is missing after a crash, but on a GitHub runner it was also missing after two healthy runs.
+- `dotnet run`: we found none that is reliable. The exit code is always 0. The app's last line, `Results: passed=<n>, failed=0, ...`, is missing after a crash, but in two runs of a passing app on a GitHub runner it was missing too.
